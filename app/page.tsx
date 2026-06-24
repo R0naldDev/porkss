@@ -1,5 +1,5 @@
-import LoginPage from '@/components/login-page';
+import ComandasContent from '@/components/comandas-content';
 
-export default function Home() {
-  return <LoginPage />;
+export default function ComandasPage() {
+  return <ComandasContent />;
 }

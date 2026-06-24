@@ -89,9 +89,8 @@
   "version": "1.0.0",
   "description": "Sistema POS y gestión de restaurante para Pork Addictions.",
   "engines": {
-    "node": "22.x"
+    "node": "20.x"
   },
-  "packageManager": "npm@10.9.2",
   "overrides": {
     "postcss": "8.5.10",
     "uuid": "11.1.1"

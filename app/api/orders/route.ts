@@ -7,66 +7,68 @@ import type { Prisma } from '@prisma/client';
 import { authOptions } from '@/lib/auth-options';
 import { prisma } from '@/lib/prisma';
 
-const openOrderSchema = z.object({
-  tableId: z.string().min(1),
+const cancelOrderSchema = z.object({
+  status: z.literal('CANCELADA'),
 });
 
-export async function GET() {
+function canEditOrder(role: string, userId: string, waiterId: string) {
+  return role === 'ADMIN' || userId === waiterId;
+}
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params;
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const orders = await prisma.order.findMany({
-      where: { status: 'ABIERTA' },
+    const order = await prisma.order.findUnique({
+      where: { id: id },
       include: {
         table: true,
         waiter: { select: { id: true, name: true } },
         items: { include: { product: true } },
       },
-      orderBy: { createdAt: 'desc' },
     });
-    return NextResponse.json(orders);
+    if (!order) {
+      return NextResponse.json({ error: 'Comanda no encontrada' }, { status: 404 });
+    }
+    return NextResponse.json(order);
   } catch {
     return NextResponse.json({ error: 'Error del servidor' }, { status: 500 });
   }
 }
 
-export async function POST(req: Request) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params;
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const parsed = openOrderSchema.safeParse(await req.json());
+    const parsed = cancelOrderSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Mesa inválida' }, { status: 400 });
+      return NextResponse.json({ error: 'Solo se permite cancelar una comanda desde esta ruta' }, { status: 400 });
     }
 
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const table = await tx.restaurantTable.findUnique({ where: { id: parsed.data.tableId } });
-      if (!table) return { error: 'Mesa no encontrada', status: 404 } as const;
+      const current = await tx.order.findUnique({ where: { id: id } });
+      if (!current) return { error: 'Comanda no encontrada', status: 404 } as const;
+      if (current.status !== 'ABIERTA') return { error: 'La comanda ya está cerrada', status: 409 } as const;
+      if (!canEditOrder(session.user.role, session.user.id, current.waiterId)) {
+        return { error: 'No puedes cancelar la comanda de otro mesero', status: 403 } as const;
+      }
 
-      const existing = await tx.order.findFirst({
-        where: { tableId: parsed.data.tableId, status: 'ABIERTA' },
-        select: { id: true },
+      const order = await tx.order.update({
+        where: { id: id },
+        data: { status: parsed.data.status },
+        include: { table: true, items: { include: { product: true } } },
       });
-      if (existing) return { error: 'Esta mesa ya tiene una comanda abierta', status: 409 } as const;
-
-      const claimed = await tx.restaurantTable.updateMany({
-        where: { id: parsed.data.tableId, status: 'LIBRE' },
-        data: { status: 'OCUPADA' },
-      });
-      if (claimed.count !== 1) return { error: 'La mesa ya está ocupada', status: 409 } as const;
-
-      const order = await tx.order.create({
-        data: {
-          tableId: parsed.data.tableId,
-          waiterId: session.user.id,
-        },
-        include: { table: true, waiter: { select: { name: true } }, items: true },
+      await tx.restaurantTable.update({
+        where: { id: current.tableId },
+        data: { status: 'LIBRE' },
       });
       return { order } as const;
     });
@@ -74,8 +76,8 @@ export async function POST(req: Request) {
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
-    return NextResponse.json(result.order, { status: 201 });
+    return NextResponse.json(result.order);
   } catch {
-    return NextResponse.json({ error: 'Error al crear comanda' }, { status: 500 });
+    return NextResponse.json({ error: 'Error al cancelar comanda' }, { status: 500 });
   }
 }
