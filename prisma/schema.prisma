@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CAJERO
+  MESERO
+}
+
+enum TableStatus {
+  LIBRE
+  OCUPADA
+}
+
+enum OrderStatus {
+  ABIERTA
+  CERRADA
+  CANCELADA
+}
+
+enum PaymentMethod {
+  DOLARES_EFECTIVO
+  BOLIVARES_EFECTIVO
+  PAGO_MOVIL
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      Role     @default(MESERO)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+  sales     Sale[]
+
+  @@index([role, active])
+}
+
+model RestaurantTable {
+  id        String      @id @default(cuid())
+  number    Int         @unique
+  capacity  Int         @default(4)
+  status    TableStatus @default(LIBRE)
+  createdAt DateTime    @default(now())
+  orders    Order[]
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  emoji     String    @default("🍽️")
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  priceUsd    Float
+  imageUrl    String?
+  available   Boolean     @default(true)
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+
+  @@index([categoryId, available])
+}
+
+model Order {
+  id        String          @id @default(cuid())
+  tableId   String
+  table     RestaurantTable @relation(fields: [tableId], references: [id])
+  waiterId  String
+  waiter    User            @relation(fields: [waiterId], references: [id])
+  status    OrderStatus     @default(ABIERTA)
+  totalUsd  Float           @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  items     OrderItem[]
+  sale      Sale?
+
+  @@index([status, createdAt])
+  @@index([tableId, status])
+  @@index([waiterId, createdAt])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int      @default(1)
+  priceUsd  Float
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Sale {
+  id            String        @id @default(cuid())
+  orderId       String        @unique
+  order         Order         @relation(fields: [orderId], references: [id])
+  cashierId     String
+  cashier       User          @relation(fields: [cashierId], references: [id])
+  totalUsd      Float
+  totalBs       Float
+  dollarRate    Float
+  paymentMethod PaymentMethod
+  createdAt     DateTime      @default(now())
+
+  @@index([createdAt])
+  @@index([cashierId, createdAt])
+}
+
+model DailyRate {
+  id       String   @id @default(cuid())
+  date     String   @unique
+  rate     Float
+  openedBy String
+  openedAt DateTime @default(now())
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="flameGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#FF6B35;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#FF4500;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#DC143C;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <path d="M128 20 C115 35 105 55 105 75 C105 65 95 60 85 70 C75 80 70 95 70 110 C70 140 85 165 110 180 C100 175 90 175 85 185 C80 195 82 210 95 220 C110 232 130 235 145 230 C165 223 180 205 185 185 C188 172 185 158 178 148 C195 140 205 120 205 100 C205 75 190 50 170 35 C165 31 155 35 155 42 C155 35 145 25 128 20 Z" fill="url(#flameGrad)"/>
+  <ellipse cx="120" cy="130" rx="28" ry="20" fill="#FF8C42" opacity="0.4"/>
+  <circle cx="108" cy="125" r="3" fill="#8B0000"/>
+  <circle cx="132" cy="125" r="3" fill="#8B0000"/>
+  <path d="M108 135 Q120 140 132 135" stroke="#8B0000" stroke-width="2" fill="none" opacity="0.6"/>
+  <ellipse cx="95" cy="128" rx="8" ry="10" fill="#FF8C42" opacity="0.3"/>
+  <ellipse cx="145" cy="128" rx="8" ry="10" fill="#FF8C42" opacity="0.3"/>
+</svg>
